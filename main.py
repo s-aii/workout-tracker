@@ -49,9 +49,9 @@ import matplotlib.pyplot as plt  # ADVANCED: draws the progression graph (see it
 #    whose target="#rep_fields" matches the id given to the Div in
 #    log_workout, so only the rep boxes are swapped out.
 #
-# 6. Custom CSS (DARK_THEME_CSS, LIGHT_THEME_CSS, and css=)
+# 6. Custom CSS (DARK_THEME_CSS, LIGHT_THEME_CSS, CRIMSON_THEME_CSS, and css=)
 #    CSS is the language that controls colors and styling on web
-#    pages. The two theme strings hold CSS rules, and the css=
+#    pages. The three theme strings hold CSS rules, and the css=
 #    argument of Page/Fragment applies them. "!important" makes a
 #    rule override Drafter's default styling.
 #
@@ -78,6 +78,8 @@ MUSCLE_GROUPS = [
 ]
 
 SET_OPTIONS = ["1", "2", "3", "4", "5"]
+
+THEME_OPTIONS = ["Light", "Dark", "Crimson"]
 
 
 # =========================================================
@@ -163,6 +165,49 @@ a {
 """
 
 
+CRIMSON_THEME_CSS = """
+html, body {
+    background-color: #160d0e !important;
+    color: #f3ebeb !important;
+    min-height: 100%;
+}
+
+body, body * {
+    color: #f3ebeb !important;
+}
+
+input, select, textarea {
+    background-color: #241315 !important;
+    color: #f3ebeb !important;
+    border: 1px solid #5c2a30 !important;
+}
+
+input::placeholder {
+    color: #b89a9d !important;
+}
+
+button {
+    background-color: #7a1f2b !important;
+    color: #ffffff !important;
+    border: 1px solid #a02c3a !important;
+    border-radius: 6px;
+    padding: 8px 14px;
+}
+
+button:hover {
+    background-color: #96283a !important;
+}
+
+a {
+    color: #e08a95 !important;
+}
+
+hr {
+    border-color: #5c2a30 !important;
+}
+"""
+
+
 # =========================================================
 # DATACLASSES
 # =========================================================
@@ -204,7 +249,7 @@ class State:
     history: Previously logged workouts.
     streak: Total number of logged workouts.
     filter: Current muscle group filter.
-    dark_theme: Whether dark mode is enabled.
+    theme: Name of the selected website theme.
     selected_exercise: Currently selected exercise.
     message: Feedback displayed to the user.
     """
@@ -212,7 +257,7 @@ class State:
     history: list[WorkoutEntry]
     streak: int
     filter: str
-    dark_theme: bool
+    theme: str
     selected_exercise: str
     message: str
 
@@ -222,8 +267,10 @@ class State:
 # =========================================================
 def get_theme_css(state: State) -> str:
     """Return the CSS that matches the user's selected theme."""
-    if state.dark_theme:
+    if state.theme == "Dark":
         return DARK_THEME_CSS
+    elif state.theme == "Crimson":
+        return CRIMSON_THEME_CSS
     else:
         return LIGHT_THEME_CSS
 
@@ -236,13 +283,9 @@ def make_page(state: State, content: list[Any]) -> Page:
     appearance consistent throughout navigation.
     """
 
-    if state.dark_theme:
-        # ADVANCED TECHNIQUE (css= argument): applies the theme's CSS
-        # string to the whole page.
-        return Page(state, content, css=DARK_THEME_CSS)
-
-    else:
-        return Page(state, content, css=LIGHT_THEME_CSS)
+    # ADVANCED TECHNIQUE (css= argument): applies the theme's CSS
+    # string to the whole page.
+    return Page(state, content, css=get_theme_css(state))
 
 
 # ADVANCED TECHNIQUE (union type hint): "Exercise | None" means this
@@ -1064,19 +1107,16 @@ def settings_page(state: State) -> Page:
     """
     Displays website settings.
 
-    Users can enable dark mode or clear workout history.
+    Users can choose a theme or clear workout history.
     """
 
     return make_page(state, [
 
         Header("SETTINGS"),
 
-        "Dark Theme:",
+        "Theme:",
 
-        CheckBox(
-            "dark_theme",
-            state.dark_theme
-        ),
+        SelectBox("theme", THEME_OPTIONS, state.theme),
 
         Button("Save Settings", "save_settings"),
 
@@ -1088,7 +1128,9 @@ def settings_page(state: State) -> Page:
 
         Button("Clear Workout History", "clear_history"),
 
-        Button("Back to Main Menu", "index")
+        Button("Back to Main Menu", "index"),
+
+        state.message
     ])
 
 
@@ -1098,22 +1140,16 @@ def settings_page(state: State) -> Page:
 
 @route
 def save_settings(state: State,
-                  dark_theme: bool) -> Page:
+                  theme: str) -> Page:
     """
     Saves the user's theme preference.
 
     All subsequent pages use the updated theme.
     """
 
-    state.dark_theme = dark_theme
+    state.theme = theme
 
-    if state.dark_theme:
-
-        state.message = "Dark mode enabled!"
-
-    else:
-
-        state.message = "Light mode enabled!"
+    state.message = theme + " theme enabled!"
 
     return settings_page(state)
 
@@ -1143,7 +1179,6 @@ def clear_history(state: State) -> Page:
 # START WEBSITE
 # =========================================================
 
-python
 add_website_file("Python Workout Tracker LLM Conversation.pdf")
 add_website_file("Project Brainstorm Document.pdf")
 add_website_file("Project Design Document.pdf")
@@ -1183,7 +1218,7 @@ start_server(
         history=[],
         streak=0,
         filter="All",
-        dark_theme=False,
+        theme="Light",
         selected_exercise="",
         message="Welcome to your Workout Tracker!"
     ),
