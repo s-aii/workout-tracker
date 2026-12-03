@@ -1144,14 +1144,32 @@ def clear_history(state: State) -> Page:
 # =========================================================
 
 set_site_information(
-    author="Your Name",
+    author="Sai Thotakura",
     description=(
         "A workout tracker that lets users manage exercises, log workouts, "
         "and view their workout progression over time."
     ),
-    sources="Drafter documentation and Matplotlib documentation.",
-    planning="",
-    links=[]
+    sources=[
+        "Drafter documentation and Matplotlib documentation. ",
+        Link(
+            "Python Workout Tracker LLM Conversation",
+            "https://github.com",
+        ),
+    ],
+    planning=[
+        Link(
+            "Project Brainstorm Document",
+            "https://github.com",
+        ),
+        " ",
+        Link(
+            "Project Design Document",
+            "https://github.com",
+        ),
+    ],
+    links=[
+        "https://github.com/s-aii/workout-tracker",
+    ],
 )
 
 
