@@ -1218,7 +1218,7 @@ start_server(
         history=[],
         streak=0,
         filter="All",
-        theme="Light",
+        theme="Crimson",
         selected_exercise="",
         message="Welcome to your Workout Tracker!"
     ),
