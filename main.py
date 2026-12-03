@@ -1143,6 +1143,10 @@ def clear_history(state: State) -> Page:
 # START WEBSITE
 # =========================================================
 
+add_website_file("Python Workout Tracker LLM Conversation.pdf")
+add_website_file("Project Brainstorm Document.pdf")
+add_website_file("Project Design Document.pdf")
+
 set_site_information(
     author="Sai Thotakura",
     description=(
@@ -1153,18 +1157,18 @@ set_site_information(
         "Drafter documentation and Matplotlib documentation. ",
         Link(
             "Python Workout Tracker LLM Conversation",
-            "https://github.com",
+            "Python Workout Tracker LLM Conversation.pdf",
         ),
     ],
     planning=[
         Link(
             "Project Brainstorm Document",
-            "https://github.com",
+            "Project Brainstorm Document.pdf",
         ),
         " ",
         Link(
             "Project Design Document",
-            "https://github.com",
+            "Project Design Document.pdf",
         ),
     ],
     links=[
