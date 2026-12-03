@@ -1143,23 +1143,35 @@ def clear_history(state: State) -> Page:
 # START WEBSITE
 # =========================================================
 
+python
 add_website_file("Python Workout Tracker LLM Conversation.pdf")
 add_website_file("Project Brainstorm Document.pdf")
 add_website_file("Project Design Document.pdf")
 
 set_site_information(
     author="Sai Thotakura",
-    description="A workout tracker that lets users manage exercises, log workouts, and view their workout progression over time.",
+    description=(
+        "A workout tracker that lets users manage exercises, log workouts, "
+        "and view their workout progression over time."
+    ),
     sources=[
-        "Drafter documentation and Matplotlib documentation.",
-        Link("Python Workout Tracker LLM Conversation", "Python Workout Tracker LLM Conversation.pdf"),
+        Link(
+            "Python Workout Tracker LLM Conversation",
+            "https://github.com/s-aii/workout-tracker/blob/main/Python%20Workout%20Tracker%20LLM%20Conversation.pdf",
+        ),
     ],
     planning=[
-        Link("Project Brainstorm Document", "Project Brainstorm Document.pdf"),
-        Link("Project Design Document", "Project Design Document.pdf"),
+        Link(
+            "Project Brainstorm Document",
+            "https://github.com/s-aii/workout-tracker/blob/main/Project%20Brainstorm%20Document.pdf",
+        ),
+        Link(
+            "Project Design Document",
+            "https://github.com/s-aii/workout-tracker/blob/main/Project%20Design%20Document.pdf",
+        ),
     ],
     links=[
-        "https://github.com",
+        "https://github.com/s-aii/workout-tracker",
     ],
 )
 
