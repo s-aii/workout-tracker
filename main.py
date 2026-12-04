@@ -66,6 +66,13 @@ import matplotlib.pyplot as plt  # ADVANCED: draws the progression graph (see it
 #    In save_workout, "reps_1: int = 0" gives a parameter a default
 #    value, used if the browser does not send that field (for example
 #    when fewer than 5 sets are selected).
+#
+# 9. Button arguments (Argument)
+#    A normal Button only goes to a route. Giving a Button a list like
+#    [Argument("exercise_name", "Bench Press")] also sends that value
+#    to the route as a parameter named exercise_name. It is used on
+#    the Edit exercises page so each exercise has its own Edit and
+#    Remove buttons that know which exercise they belong to.
 
 
 # =========================================================
@@ -250,7 +257,7 @@ class State:
     streak: Total number of logged workouts.
     filter: Current muscle group filter.
     theme: Name of the selected website theme.
-    selected_exercise: Currently selected exercise.
+    selected_exercise: Exercise currently being edited.
     message: Feedback displayed to the user.
     """
     exercises: list[Exercise]
@@ -288,6 +295,23 @@ def make_page(state: State, content: list[Any]) -> Page:
     return Page(state, content, css=get_theme_css(state))
 
 
+def make_nav() -> Div:
+    """
+    Creates the navigation bar shown at the top of the main pages.
+
+    This lets the user jump between pages (including straight to
+    Log a Workout) without returning to the main menu first.
+    """
+
+    return Div(
+        Button("Main Menu", "index"),
+        Button("Log a Workout", "log_workout"),
+        Button("Exercises", "view_exercises"),
+        Button("Progression", "view_progression"),
+        Button("Settings", "settings_page")
+    )
+
+
 # ADVANCED TECHNIQUE (union type hint): "Exercise | None" means this
 # function returns either an Exercise or None. Callers must check
 # "is None" before using the result.
@@ -318,6 +342,21 @@ def get_exercise_names(state: State) -> list[str]:
         names.append(exercise.name)
 
     return names
+
+
+def get_exercises_in_group(state: State, muscle_group: str) -> list[Exercise]:
+    """
+    Returns every exercise that belongs to one muscle group.
+    """
+
+    matching: list[Exercise] = []
+
+    for exercise in state.exercises:
+
+        if exercise.muscle_group == muscle_group:
+            matching.append(exercise)
+
+    return matching
 
 
 def get_max_weight(state: State, exercise_name: str) -> float:
@@ -457,14 +496,20 @@ def index(state: State) -> Page:
 @route
 def view_exercises(state: State) -> Page:
     """
-    Displays the user's saved exercises.
+    Displays the user's saved exercises, organized by muscle group.
+
+    Each exercise gets its own line with Edit and Remove buttons.
     """
 
     content: list[Any] = [
 
+        make_nav(),
+
         Header("EDIT EXERCISES"),
 
         "Manage your exercise list below.",
+
+        Button("Add Exercise", "add_exercise"),
 
         HorizontalRule()
     ]
@@ -475,23 +520,44 @@ def view_exercises(state: State) -> Page:
 
     else:
 
-        for exercise in state.exercises:
+        for muscle_group in MUSCLE_GROUPS:
 
-            content.append(
-                exercise.name + " - " + exercise.muscle_group
+            group_exercises = get_exercises_in_group(
+                state,
+                muscle_group
             )
+
+            # Skip muscle groups that have no exercises.
+            if len(group_exercises) == 0:
+                continue
+
+            content.append(Header(muscle_group, level=2))
+
+            for exercise in group_exercises:
+
+                # ADVANCED TECHNIQUE (Button arguments): the Argument
+                # sends this exercise's name to the route, so the
+                # route knows which exercise was clicked. Each Div
+                # is one line: the name, then its two buttons.
+                content.append(
+                    Div(
+                        exercise.name + " ",
+                        Button(
+                            "Edit",
+                            "edit_exercise",
+                            [Argument("exercise_name", exercise.name)]
+                        ),
+                        Button(
+                            "Remove",
+                            "remove_exercise",
+                            [Argument("exercise_name", exercise.name)]
+                        )
+                    )
+                )
 
     content.extend([
 
         HorizontalRule(),
-
-        Button("Add Exercise", "add_exercise"),
-
-        Button("Edit Exercise", "edit_exercise"),
-
-        Button("Remove Exercise", "remove_exercise"),
-
-        Button("Back to Main Menu", "index"),
 
         state.message
     ])
@@ -561,42 +627,51 @@ def save_exercise(state: State,
 # =========================================================
 
 @route
-def edit_exercise(state: State) -> Page:
+def edit_exercise(state: State,
+                  exercise_name: str) -> Page:
     """
-    Displays a form for modifying an existing exercise.
+    Displays a form for modifying one existing exercise.
+
+    The form starts filled in with the exercise's current
+    name and muscle group.
     """
 
-    if len(state.exercises) == 0:
+    exercise = find_exercise(state, exercise_name)
 
-        state.message = "Create an exercise before editing."
+    if exercise is None:
+
+        state.message = "Error: Exercise could not be found."
 
         return view_exercises(state)
+
+    # Remember which exercise is being edited so save_edit
+    # knows which one to update.
+    state.selected_exercise = exercise_name
 
     return make_page(state, [
 
         Header("EDIT AN EXERCISE"),
 
-        "Choose the exercise:",
+        "Editing: " + exercise.name,
 
-        SelectBox("old_name", get_exercise_names(state)),
+        HorizontalRule(),
 
-        "Enter the new exercise name:",
+        "Exercise name:",
 
-        TextBox("new_name"),
+        TextBox("new_name", exercise.name),
 
-        "Select the muscle group:",
+        "Muscle group:",
 
-        SelectBox("new_group", MUSCLE_GROUPS),
+        SelectBox("new_group", MUSCLE_GROUPS, exercise.muscle_group),
 
         Button("Save Changes", "save_edit"),
 
-        Button("Back", "view_exercises")
+        Button("Cancel", "view_exercises")
     ])
 
 
 @route
 def save_edit(state: State,
-              old_name: str,
               new_name: str,
               new_group: str) -> Page:
     """
@@ -605,6 +680,8 @@ def save_edit(state: State,
     Historical entries are also updated so the user
     does not lose their previous workout progression.
     """
+
+    old_name = state.selected_exercise
 
     new_name = new_name.strip()
 
@@ -635,6 +712,8 @@ def save_edit(state: State,
 
         state.message = "Exercise successfully updated!"
 
+    state.selected_exercise = ""
+
     return view_exercises(state)
 
 
@@ -643,28 +722,41 @@ def save_edit(state: State,
 # =========================================================
 
 @route
-def remove_exercise(state: State) -> Page:
+def remove_exercise(state: State,
+                    exercise_name: str) -> Page:
     """
-    Displays a dropdown for selecting an exercise to remove.
+    Asks the user to confirm before removing an exercise.
     """
 
-    if len(state.exercises) == 0:
+    exercise = find_exercise(state, exercise_name)
 
-        state.message = "There are no exercises to remove."
+    if exercise is None:
+
+        state.message = "Error: Exercise could not be found."
 
         return view_exercises(state)
+
+    logged_count = len(get_exercise_history(state, exercise_name))
 
     return make_page(state, [
 
         Header("REMOVE AN EXERCISE"),
 
-        "Select the exercise you want to delete:",
+        "Are you sure you want to remove " + exercise.name + "?",
 
-        SelectBox("exercise_name", get_exercise_names(state)),
+        "This will also delete its "
+        + str(logged_count)
+        + " logged workout(s).",
 
-        Button("Remove Selected Exercise", "confirm_remove"),
+        HorizontalRule(),
 
-        Button("Back", "view_exercises")
+        Button(
+            "Yes, Remove It",
+            "confirm_remove",
+            [Argument("exercise_name", exercise_name)]
+        ),
+
+        Button("Cancel", "view_exercises")
     ])
 
 
@@ -720,6 +812,8 @@ def log_workout(state: State) -> Page:
 
     return make_page(state, [
 
+        make_nav(),
+
         Header("LOG A WORKOUT"),
 
         "Choose an exercise:",
@@ -768,9 +862,7 @@ def log_workout(state: State) -> Page:
         # Display validation messages here.
         state.message,
 
-        Button("Save Workout", "save_workout"),
-
-        Button("Back to Main Menu", "index")
+        Button("Save Workout", "save_workout")
     ])
 
 
@@ -942,6 +1034,8 @@ def view_progression(state: State) -> Page:
 
     return make_page(state, [
 
+        make_nav(),
+
         Header("WORKOUT PROGRESSION"),
 
         "Select an exercise to view its progress:",
@@ -959,8 +1053,6 @@ def view_progression(state: State) -> Page:
         HorizontalRule(),
 
         Button("Clear Graph Selection", "clear_graph"),
-
-        Button("Back to Main Menu", "index"),
 
         state.message
     ])
@@ -991,13 +1083,13 @@ def progress_graph(state: State,
 
         return make_page(state, [
 
+            make_nav(),
+
             Header("WORKOUT PROGRESSION"),
 
             state.message,
 
-            Button("Choose Another Exercise", "view_progression"),
-
-            Button("Back to Main Menu", "index")
+            Button("Choose Another Exercise", "view_progression")
         ])
 
     # Collect weights and dates.
@@ -1046,6 +1138,8 @@ def progress_graph(state: State,
 
     return make_page(state, [
 
+        make_nav(),
+
         Header("YOUR PROGRESSION"),
 
         "Exercise: " + exercise_name,
@@ -1075,9 +1169,7 @@ def progress_graph(state: State,
 
         Button("Choose Another Exercise", "view_progression"),
 
-        Button("Clear Graph", "clear_graph"),
-
-        Button("Back to Main Menu", "index")
+        Button("Clear Graph", "clear_graph")
     ])
 
 
@@ -1112,6 +1204,8 @@ def settings_page(state: State) -> Page:
 
     return make_page(state, [
 
+        make_nav(),
+
         Header("SETTINGS"),
 
         "Theme:",
@@ -1127,8 +1221,6 @@ def settings_page(state: State) -> Page:
         "Total recorded workouts: " + str(len(state.history)),
 
         Button("Clear Workout History", "clear_history"),
-
-        Button("Back to Main Menu", "index"),
 
         state.message
     ])
